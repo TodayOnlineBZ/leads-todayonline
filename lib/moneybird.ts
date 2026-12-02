@@ -75,26 +75,32 @@ export async function findOrCreateContact(values: Values, email: string) {
   return { id: created.id, created: true, warning: "" };
 }
 
-export async function createDraftEstimate(input: { contactId: string; company: string; priceCents: number; discountPercent: number; dueDays: number; documentUrl: string; mvpUrl: string; closing: string }) {
+export async function createDraftEstimate(input: { contactId: string; company: string; lines: { omschrijving: string; cents: number; soort: "eenmalig" | "maand" }[]; discountPercent: number; dueDays: number; documentUrl: string; mvpUrl: string; closing: string }) {
   const rates = await mb<{ id: string; percentage: string | null; active?: boolean }[]>(`/tax_rates.json?filter=${encodeURIComponent("percentage:21,tax_rate_type:sales_invoice,active:true")}`);
   const taxRate = rates.find((r) => Number(r.percentage) === 21);
   if (!taxRate) throw new Error("Het btw-tarief van 21% is niet gevonden in Moneybird.");
+  const ledger = process.env.MONEYBIRD_LEDGER_ACCOUNT_ID ? { ledger_account_id: process.env.MONEYBIRD_LEDGER_ACCOUNT_ID } : {};
+  const line = (description: string, cents: number) => ({ description, amount: "1", price: (cents / 100).toFixed(2), tax_rate_id: taxRate.id, ...ledger });
+  const once = input.lines.filter((x) => x.soort === "eenmalig");
+  const monthly = input.lines.filter((x) => x.soort === "maand");
+  const onceTotal = once.reduce((t, x) => t + x.cents, 0);
+  const discountCents = onceTotal - Math.round((onceTotal * (100 - input.discountPercent)) / 100);
+  // Korting geldt alleen voor eenmalige posten. Met maandbedragen erbij staat de korting daarom als eigen regel.
+  const lineDiscount = monthly.length > 0 && discountCents > 0;
   const estimate = await mb<{ id: string; total_price_excl_tax: string; total_price_incl_tax: string }>("/estimates.json", { method: "POST", body: { estimate: {
     contact_id: input.contactId,
     reference: `Nieuwe website ${input.company}`.slice(0, 200),
     language: "nl",
-    ...(input.discountPercent > 0 ? { discount: input.discountPercent } : {}),
+    ...(input.discountPercent > 0 && monthly.length === 0 ? { discount: input.discountPercent } : {}),
     first_due_interval: input.dueDays,
     prices_are_incl_tax: false,
     pre_text: "Geachte {recipient.name},\n\nHierbij ontvangt u van ons de prijsopgave {document.estimate_id} voor de nieuwe website.\n\nBekijk hier onze aanpak en planning, en de eerste opzet van uw nieuwe homepage:\n\n[Uitwerking](" + input.documentUrl + ")\n\n[Eerste opzet](" + input.mvpUrl + ")",
     post_text: input.closing + "\n\nMet vriendelijke groet,\n\nBart Ziemerink\nTodayOnline",
-    details_attributes: [{
-      description: "Bouw van de website, oplevering en standaard SEO-optimalisatie",
-      amount: "1",
-      price: (input.priceCents / 100).toFixed(2),
-      tax_rate_id: taxRate.id,
-      ...(process.env.MONEYBIRD_LEDGER_ACCOUNT_ID ? { ledger_account_id: process.env.MONEYBIRD_LEDGER_ACCOUNT_ID } : {}),
-    }],
+    details_attributes: [
+      ...once.map((x) => line(x.omschrijving, x.cents)),
+      ...(lineDiscount ? [line(`Korting ${input.discountPercent}% op de eenmalige kosten`, -discountCents)] : []),
+      ...monthly.map((x) => line(`${x.omschrijving} (per maand)`, x.cents)),
+    ],
   } } });
   return { id: estimate.id, url: `https://moneybird.com/${ADMINISTRATION}/estimates/${estimate.id}`, totalExcl: estimate.total_price_excl_tax };
 }

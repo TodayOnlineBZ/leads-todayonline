@@ -1,4 +1,5 @@
 import { after, NextResponse, type NextRequest } from "next/server";
+import { priceTotals, type Pricing } from "@/lib/proposalDefaults";
 import type { Values } from "@/lib/domain";
 import { generateConcept, generateDocument, generateMvp, partCost, QUALITY, type Quality, siteNotes } from "@/lib/proposalAi";
 import { loadUploads, mergeUploads } from "@/lib/leadFiles";
@@ -57,7 +58,7 @@ export async function POST(request: NextRequest) {
         const doc = await generateDocument(values, site, { wish, previous: wish ? p.document : null });
         // Handmatige afspraken blijven staan; Claude schrijft alleen zijn eigen teksten opnieuw.
         const old = (p.document ?? {}) as Record<string, unknown>;
-        const merged = { ...doc.document, ...Object.fromEntries(["planning", "planning_intro", "onderhoud", "betaling"].filter((k) => old[k] != null).map((k) => [k, old[k]])) };
+        const merged = { ...doc.document, ...Object.fromEntries(["planning", "planning_intro", "onderhoud", "betaling", "prijs"].filter((k) => old[k] != null).map((k) => [k, old[k]])) };
         change.document = merged;
         Object.assign(result, { document: merged, input_tokens: doc.usage.input_tokens ?? 0, output_tokens: doc.usage.output_tokens ?? 0, cost_usd: partCost(QUALITY.standaard.model, doc.usage) });
       }
@@ -83,11 +84,14 @@ export async function PATCH(request: NextRequest) {
   const admin = createAdminClient();
   const { data: v } = await admin.from("proposal_versions").select("id, proposal_id, part, status, mvp_html, document").eq("id", String(body.versionId ?? "")).maybeSingle();
   if (!v || v.status !== "ready") return fail(404, "Deze versie is niet beschikbaar.");
-  const { data: p } = await admin.from("proposals").select("id, lead_id, finalized_at, moneybird_status").eq("id", v.proposal_id).maybeSingle();
+  const { data: p } = await admin.from("proposals").select("id, lead_id, finalized_at, moneybird_status, discount_percent").eq("id", v.proposal_id).maybeSingle();
   if (!p) return fail(404, "Voorstel niet gevonden.");
   if (p.finalized_at || p.moneybird_status) return fail(409, LOCKED);
   const part = v.part as Part;
-  const { error } = await admin.from("proposals").update({ ...(part === "mvp" ? { mvp_html: v.mvp_html } : { document: v.document }), [CURRENT[part]]: v.id }).eq("id", p.id);
+  // Een uitwerking met eigen prijsopbouw neemt die prijs mee terug.
+  const pricing = part === "document" ? (v.document as { prijs?: Pricing | null } | null)?.prijs : null;
+  const totals = pricing?.posten?.length ? priceTotals(pricing, Number(p.discount_percent)) : null;
+  const { error } = await admin.from("proposals").update({ ...(part === "mvp" ? { mvp_html: v.mvp_html } : { document: v.document }), ...(totals ? { price_cents: totals.once, final_cents: totals.final } : {}), [CURRENT[part]]: v.id }).eq("id", p.id);
   if (error) return fail(409, LOCKED);
   await admin.from("lead_proposal_events").insert({ lead_id: p.lead_id, proposal_id: p.id, kind: `restored_${part}`, actor_name: await actorName(master.id) });
   return NextResponse.json({ ok: true });

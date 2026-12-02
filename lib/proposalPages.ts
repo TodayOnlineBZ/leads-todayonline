@@ -1,6 +1,6 @@
 import { formatEuro, type Values } from "@/lib/domain";
 import type { ProposalDocument } from "@/lib/proposalAi";
-import { DEFAULT_MAINTENANCE, DEFAULT_PAYMENT, DEFAULT_PLANNING, DEFAULT_PLANNING_INTRO } from "@/lib/proposalDefaults";
+import { DEFAULT_MAINTENANCE, DEFAULT_PLANNING, DEFAULT_PLANNING_INTRO, priceTotals, pricingOf, termAmounts } from "@/lib/proposalDefaults";
 
 const escapeHtml = (value: unknown) =>
   String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] as string));
@@ -77,7 +77,6 @@ export function documentPage({ values, document: d, priceCents, discountPercent,
   const org = escapeHtml(values.organisatie);
   const contact = (values.contact ?? "").trim();
   const firstName = contact.split(/\s+/)[0];
-  const half = Math.round(finalCents / 2);
   // De kop is modeltekst: eerst escapen, dan pas één woord accentueren.
   const safeKop = escapeHtml(d.kop);
   const accent = (d.kop_accent ?? "").trim();
@@ -87,7 +86,11 @@ export function documentPage({ values, document: d, priceCents, discountPercent,
   const head = (label: string, title: string, intro = "") => `<p class="eyebrow">${label}</p><h2>${title}</h2>${intro ? `<p class="intro">${intro}</p>` : ""}`;
   const steps = d.planning?.length ? d.planning : DEFAULT_PLANNING;
   const maintenance = d.onderhoud ?? DEFAULT_MAINTENANCE;
-  const payment = d.betaling ?? DEFAULT_PAYMENT;
+  const pricing = pricingOf(d, priceCents);
+  const totals = priceTotals(pricing, Number(discountPercent));
+  const terms = termAmounts(totals.final, pricing.termijnen);
+  const once = pricing.posten.filter((x) => x.soort === "eenmalig");
+  const monthly = pricing.posten.filter((x) => x.soort === "maand");
   const planIntro = d.planning_intro ?? d.deadline ?? DEFAULT_PLANNING_INTRO;
   return `<!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Toelichting bij de offerte - ${org}</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=League+Spartan:wght@600;800&family=Inter:wght@400;500;600&display=swap">
@@ -132,8 +135,8 @@ ${page(4, `<div>${head("02 / Planning", "Van akkoord naar livegang.", escapeHtml
 <div class="cta"><div><b>Waarom de eerste week zo belangrijk is</b><small>Zodra de bouw begint, zijn grote wijzigingen lastiger door te voeren. Een goede voorbereiding zorgt ervoor dat we daarna vlot en gericht kunnen bouwen.</small></div></div>
 <div>${head("03 / Techniek", "Ook achter de schermen op orde.")}<div class="tiles"><div class="tile"><h3>Oplevering</h3><p>Ik controleer de site en zet hem veilig live.</p></div><div class="tile"><h3>Standaard SEO-optimalisatie</h3><p>De basis staat goed, zodat Google jullie site goed kan lezen.</p></div></div></div>`)}
 ${page(5, `<div>${head("04 / Eerder werk", "Websites die ik eerder bouwde.", "Een greep uit eerder werk. Klik op een website om hem live te bekijken.")}</div>${WORK.map(([url, name, kind, tags, text, color]) => `<article class="work"><div class="shot ${color}"><i>● ● ● ${url}</i><div><b>${name}</b><small>${kind}</small></div></div><div><h3>${name}</h3><div class="tags">${tags.map((t) => `<span>${t}</span>`).join("")}</div><p>${text}</p><a href="https://${url}">Bekijk website ↗</a></div></article>`).join("")}`)}
-${page(6, `<div>${head("05 / Investering", "Overzicht van de investering.", "De offerte zelf bevat de officiële bedragen en voorwaarden.")}<table><tr><th>ONDERDEEL</th><th>BEDRAG</th></tr><tr><td>Bouw van de website, oplevering en standaard SEO-optimalisatie</td><td>${formatEuro(priceCents)}</td></tr>${Number(discountPercent) > 0 ? `<tr><td>Korting ${Number(discountPercent)}%</td><td>- ${formatEuro(priceCents - finalCents)}</td></tr>` : ""}<tr class="total"><td>Totaal eenmalig, exclusief btw</td><td>${formatEuro(finalCents)}</td></tr></table></div>
-<div class="money${maintenance.tonen ? "" : " single"}"><div><h3>Betaling</h3><div class="pay"><div><b>${formatEuro(half)}</b>${escapeHtml(payment[0])}</div><div><b>${formatEuro(finalCents - half)}</b>${escapeHtml(payment[1])}</div></div></div>${maintenance.tonen ? `<div class="keep"><h3>${escapeHtml(maintenance.titel)}</h3><b>${escapeHtml(maintenance.bedrag)}</b> ${escapeHtml(maintenance.eenheid)}<p>${escapeHtml(maintenance.tekst)}</p></div>` : ""}</div>
+${page(6, `<div>${head("05 / Investering", "Overzicht van de investering.", "De offerte zelf bevat de officiële bedragen en voorwaarden.")}${once.length ? `<table><tr><th>ONDERDEEL</th><th>BEDRAG</th></tr>${once.map((x) => `<tr><td>${escapeHtml(x.omschrijving)}</td><td>${formatEuro(x.cents)}</td></tr>`).join("")}${once.length && totals.discount > 0 ? `<tr><td>Korting ${Number(discountPercent)}%</td><td>- ${formatEuro(totals.discount)}</td></tr>` : ""}${once.length ? `<tr class="total"><td>Totaal eenmalig, exclusief btw</td><td>${formatEuro(totals.final)}</td></tr>` : ""}</table>` : ""}${monthly.length ? `<table${once.length ? ' style="margin-top:26px"' : ""}><tr><th>PER MAAND</th><th>BEDRAG</th></tr>${monthly.map((x) => `<tr><td>${escapeHtml(x.omschrijving)}</td><td>${formatEuro(x.cents)}</td></tr>`).join("")}<tr class="total"><td>Totaal per maand, exclusief btw</td><td>${formatEuro(totals.month)}</td></tr></table>${pricing.maand_tekst ? `<p class="intro">${escapeHtml(pricing.maand_tekst)}</p>` : ""}` : ""}</div>
+${once.length || maintenance.tonen ? `<div class="money${once.length && maintenance.tonen ? "" : " single"}">${once.length ? `<div><h3>Betaling</h3><div class="pay" style="grid-template-columns:repeat(${Math.min(terms.length, 3)},minmax(0,1fr))">${pricing.termijnen.map((t, i) => `<div><b>${formatEuro(terms[i])}</b>${terms.length > 1 ? `${t.procent}% · ` : ""}${escapeHtml(t.moment)}</div>`).join("")}</div></div>` : ""}${maintenance.tonen ? `<div class="keep"><h3>${escapeHtml(maintenance.titel)}</h3><b>${escapeHtml(maintenance.bedrag)}</b> ${escapeHtml(maintenance.eenheid)}<p>${escapeHtml(maintenance.tekst)}</p></div>` : ""}</div>` : ""}
 <div class="dark next"><div><p class="eyebrow">Volgende stap</p><h2>Samen aan de slag.</h2><p>Na akkoord op de offerte plan ik een moment in om alles door te nemen. Heb je tussendoor vragen? Bel of mail me gerust.</p></div><dl><dt>Contact</dt><dd>Bart Ziemerink</dd><dt>E-mail</dt><dd><a href="mailto:bart@todayonline.nl">bart@todayonline.nl</a></dd><dt>Telefoon</dt><dd>+31 6 345 40 298</dd><dt>Web</dt><dd><a href="https://todayonline.nl">todayonline.nl ↗</a></dd></dl></div>`)}
 </body></html>`;
 }

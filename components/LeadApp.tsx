@@ -990,7 +990,8 @@ type Version = { id: string; proposal_id: string; part: VersionPart; status: str
 const PART_NAME: Record<VersionPart, string> = { mvp: "MVP", document: "Uitwerking" };
 const versionRunning = (v: Version) => v.status === "generating" && Date.now() - new Date(v.created_at).getTime() < 6 * 60_000;
 const usd = (n: number) => `$${n.toFixed(2).replace(".", ",")}`;
-type Proposal = { id: string; slug: string; status: string; price_cents: number; discount_percent: number; final_cents: number; error: string | null; input_tokens: number; output_tokens: number; expires_at: string; disabled_at: string | null; last_viewed_at: string | null; view_count: number; created_at: string; document: { open_punten?: string[] } | null; finalized_at: string | null; finalized_by_name: string | null; quality: string; cost_usd: number | null; moneybird_status: string | null; moneybird_url: string | null; moneybird_state: string | null; moneybird_state_at: string | null; current_mvp_version_id: string | null; current_document_version_id: string | null };
+const monthlyOf = (p: { document: { prijs?: { posten?: { cents: number; soort: string }[] } | null } | null }) => (p.document?.prijs?.posten ?? []).filter((x) => x.soort === "maand").reduce((t, x) => t + Number(x.cents), 0);
+type Proposal = { id: string; slug: string; status: string; price_cents: number; discount_percent: number; final_cents: number; error: string | null; input_tokens: number; output_tokens: number; expires_at: string; disabled_at: string | null; last_viewed_at: string | null; view_count: number; created_at: string; document: { open_punten?: string[]; prijs?: { posten?: { cents: number; soort: string }[] } | null } | null; finalized_at: string | null; finalized_by_name: string | null; quality: string; cost_usd: number | null; moneybird_status: string | null; moneybird_url: string | null; moneybird_state: string | null; moneybird_state_at: string | null; current_mvp_version_id: string | null; current_document_version_id: string | null };
 const PROPOSAL_BASE = process.env.NEXT_PUBLIC_PROPOSAL_BASE_URL ?? "/v";
 
 function ProposalPanel({ lead, onData, onFix, reloadLead }: { lead: Lead; onData: (data: ProposalData) => void; onFix: () => void; reloadLead: () => Promise<void> }) {
@@ -1180,7 +1181,7 @@ function ProposalPanel({ lead, onData, onFix, reloadLead }: { lead: Lead; onData
             {p.status === "failed" && <span className="small">{p.error}</span>}
             {p.status === "ready" && (
               <>
-                <span className="small">{Number(p.discount_percent) > 0 ? `Prijs ${formatEuro(p.price_cents)}, na ${Number(p.discount_percent)}% korting ${formatEuro(p.final_cents)}.` : `Prijs ${formatEuro(p.final_cents)}, zonder korting.`} Geldig tot {nlDate(p.expires_at)}. MVP {p.view_count}× geopend, ook door jou. {Number(p.input_tokens).toLocaleString("nl-NL")} tokens invoer, {Number(p.output_tokens).toLocaleString("nl-NL")} uitvoer. {QUALITY_LABEL[p.quality] ?? p.quality}{p.cost_usd != null ? `, ongeveer $${Number(p.cost_usd).toFixed(2).replace(".", ",")}` : ""}.</span>
+                <span className="small">{Number(p.price_cents) === 0 ? "Geen eenmalig bedrag." : Number(p.discount_percent) > 0 ? `Prijs ${formatEuro(p.price_cents)}, na ${Number(p.discount_percent)}% korting ${formatEuro(p.final_cents)}.` : `Prijs ${formatEuro(p.final_cents)}, zonder korting.`}{monthlyOf(p) > 0 ? ` Per maand ${formatEuro(monthlyOf(p))}.` : ""} Geldig tot {nlDate(p.expires_at)}. MVP {p.view_count}× geopend, ook door jou. {Number(p.input_tokens).toLocaleString("nl-NL")} tokens invoer, {Number(p.output_tokens).toLocaleString("nl-NL")} uitvoer. {QUALITY_LABEL[p.quality] ?? p.quality}{p.cost_usd != null ? `, ongeveer $${Number(p.cost_usd).toFixed(2).replace(".", ",")}` : ""}.</span>
                 {own.length > 2 && <span className="small" id={"total-" + p.id}>Totaal met nieuwe versies: ongeveer {usd(totalCost)}.</span>}
                 {!!p.document?.open_punten?.length && <div className="warn-box"><b>Controleer dit:</b><ul className="steps-2fa">{p.document.open_punten.map((o, i) => <li key={i}>{o}</li>)}</ul></div>}
                 <div className="actions">
@@ -1224,7 +1225,7 @@ function ProposalPanel({ lead, onData, onFix, reloadLead }: { lead: Lead; onData
                             </span>}
                         </div>
                         {part === "document" && editingDoc === p.id && !fixed && !!p.document && (
-                          <DocumentEditor proposalId={p.id} document={p.document as unknown as EditableDocument} onCancel={() => setEditingDoc(null)} onSaved={async () => { setEditingDoc(null); setMessage({ text: "De teksten zijn opgeslagen en staan in de uitwerking. Controleer ze via Open uitwerking.", error: false }); await fetchProposals(); }} />
+                          <DocumentEditor proposalId={p.id} document={p.document as unknown as EditableDocument} priceCents={Number(p.price_cents)} discountPercent={Number(p.discount_percent)} onCancel={() => setEditingDoc(null)} onSaved={async () => { setEditingDoc(null); setMessage({ text: "De teksten zijn opgeslagen en staan in de uitwerking. Controleer ze via Open uitwerking.", error: false }); await fetchProposals(); }} />
                         )}
                         {open && !running && regen && (
                           <div className="confirm-box regen-form">

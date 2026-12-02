@@ -1,5 +1,5 @@
 import { buildPrompt, type Values } from "@/lib/domain";
-import type { Maintenance, PlanStep } from "@/lib/proposalDefaults";
+import type { Maintenance, PlanStep, Pricing } from "@/lib/proposalDefaults";
 import type { SiteContent } from "@/lib/siteContent";
 
 const API_URL = process.env.ANTHROPIC_API_URL ?? "https://api.anthropic.com/v1/messages";
@@ -27,6 +27,7 @@ export type ProposalDocument = {
   planning_intro?: string | null;
   onderhoud?: Maintenance | null;
   betaling?: [string, string] | null;
+  prijs?: Pricing | null;
 };
 type Usage = { input_tokens?: number; output_tokens?: number };
 type Block = { type: string; text?: string; input?: unknown };
