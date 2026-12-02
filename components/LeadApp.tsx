@@ -1102,15 +1102,15 @@ function ProposalPanel({ lead, onData, onFix, reloadLead }: { lead: Lead; onData
     setMessage({ text: "", error: false });
     try {
       setUploadStep("Bestand controleren");
-      const { html, moved } = await prepareOwnMvp(file, lead.id, supabase, setUploadStep);
+      const { html, moved, warnings: zipNotes } = await prepareOwnMvp(file, lead.id, supabase, setUploadStep);
       setUploadStep("Bestand opslaan");
       const params = new URLSearchParams({ name: file.name, ...(proposalId ? { id: proposalId } : { leadId: lead.id, priceCents: String(cents), discount: discount ? "1" : "0" }) });
       const res = await apiFetch(`/api/admin/proposals/own-mvp?${params}`, { method: "POST", headers: { "Content-Type": "text/html" }, body: html });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) { setMessage({ text: String(data.error ?? "Uploaden is niet gelukt."), error: true }); return; }
       if (!proposalId) wasGenerating.current = true;
-      const warnings = (data.notes ?? []) as string[];
-      setMessage({ text: [proposalId ? "Je eigen MVP staat nu online bij dit voorstel. Open hem om te controleren of alles werkt." : "Je eigen MVP is opgeslagen. De uitwerking wordt nu gemaakt.", moved ? `${moved} ingebouwde foto's staan nu bij de bestanden.` : "", ...warnings].filter(Boolean).join(" "), error: warnings.length > 0 });
+      const warnings = [...zipNotes, ...((data.notes ?? []) as string[])];
+      setMessage({ text: [proposalId ? "Je eigen MVP staat nu online bij dit voorstel. Open hem om te controleren of alles werkt." : "Je eigen MVP is opgeslagen. De uitwerking wordt nu gemaakt.", moved ? `${moved} foto's uit het bestand staan nu bij de bestanden.` : "", ...warnings].filter(Boolean).join(" "), error: warnings.length > 0 });
       await fetchProposals();
     } catch (e) {
       setMessage({ text: e instanceof Error ? e.message : "Uploaden is niet gelukt.", error: true });
@@ -1159,8 +1159,8 @@ function ProposalPanel({ lead, onData, onFix, reloadLead }: { lead: Lead; onData
       <div className="actions"><BusyButton className="btn" id="createProposal" type="button" busy={busy || generating} busyText="Voorstel wordt gemaakt" onClick={() => void create()}>Voorstel maken</BusyButton></div>
       <div className="actions own-mvp">
         <label className={"btn alt" + (uploading || generating ? " is-disabled" : "")} htmlFor="ownMvpNew">Voorstel maken met eigen MVP</label>
-        <input id="ownMvpNew" className="sr-only" type="file" accept=".html,.htm" disabled={!!uploading || generating} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void uploadOwn(f, null); }} />
-        <span className="small">Gebruik je geëxporteerde artifact als MVP. Claude maakt dan alleen de uitwerking.</span>
+        <input id="ownMvpNew" className="sr-only" type="file" accept=".html,.htm,.zip" disabled={!!uploading || generating} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void uploadOwn(f, null); }} />
+        <span className="small">Gebruik je geëxporteerde artifact als MVP: één HTML-bestand of een zip met index.html en de losse bestanden. Claude maakt dan alleen de uitwerking.</span>
       </div>
       {uploading && <p className="small proposal-running" id="ownMvpProgress" role="status"><Spinner />{uploadStep}</p>}
       {message.text && <p className={"status" + (message.error ? " err" : "")} role="status">{message.text}</p>}
@@ -1219,7 +1219,7 @@ function ProposalPanel({ lead, onData, onFix, reloadLead }: { lead: Lead; onData
                               {part === "document" && <button className="btn alt small" id={"editDoc" + p.id} type="button" onClick={() => { setRegen(null); setEditingDoc(p.id); }}>Teksten bewerken</button>}
                               {part === "mvp" && <>
                                 <label className={"btn alt small" + (uploading ? " is-disabled" : "")} htmlFor={"ownMvp" + p.id}>Eigen MVP uploaden</label>
-                                <input id={"ownMvp" + p.id} className="sr-only" type="file" accept=".html,.htm" disabled={!!uploading} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void uploadOwn(f, p.id); }} />
+                                <input id={"ownMvp" + p.id} className="sr-only" type="file" accept=".html,.htm,.zip" disabled={!!uploading} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void uploadOwn(f, p.id); }} />
                               </>}
                             </span>}
                         </div>
