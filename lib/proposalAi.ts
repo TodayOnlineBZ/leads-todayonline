@@ -134,7 +134,7 @@ export async function generateMvp(values: Values, site: SiteContent | null, qual
 }
 
 const DOC_RULES = `Je schrijft de persoonlijke delen van een toelichting bij een offerte van TodayOnline, namens Bart Ziemerink.
-Toon: natuurlijk Nederlands, kort en direct, in de ik-vorm aan "jullie". Geen jargon, holle AI-beloftes of het woord "guru".
+Toon: natuurlijk Nederlands, kort en direct, in de ik-vorm aan "jullie". Geen jargon, holle AI-beloftes of het woord "guru". Geen superlatieven en niet de woorden ontzorgen, next level, naadloos, innovatief of vrijblijvend.
 Doel: de lezer voelt zich begrepen. Gebruik daarom hun eigen doel en knelpunten.
 Regels:
 - Gebruik alleen wat in de antwoorden en op de huidige website staat. Verzin geen feiten, cijfers, resultaten of beloftes.
