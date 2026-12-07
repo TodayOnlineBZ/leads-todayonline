@@ -81,10 +81,10 @@ a{color:var(--otext)}h1,h2,h3{font-family:"League Spartan",Arial,sans-serif;font
 .mono{font:500 12px/1.4 "Geist Mono",ui-monospace,monospace;text-transform:uppercase;letter-spacing:.06em}
 .page,.cover{width:100%;max-width:794px;margin:24px auto;background:var(--white);box-shadow:0 2px 14px rgba(8,52,34,.14);overflow:hidden}
 .page{min-height:1123px;display:flex;flex-direction:column;padding:32px 56px 26px}
-.run{display:flex;justify-content:space-between;align-items:center;gap:16px;color:var(--muted);margin-bottom:34px}.run img{height:22px;width:22px}.run span{text-align:right}
+.run{display:flex;justify-content:flex-end;align-items:center;gap:16px;color:var(--muted);margin-bottom:34px}.run span{text-align:right}
 .body{flex:1;display:grid;gap:34px;align-content:start;min-width:0}.foot{display:flex;justify-content:space-between;border-top:1px solid var(--line);padding-top:10px;margin-top:30px;color:var(--muted)}.foot b{font-weight:500;color:var(--green)}
 .chap{display:flex;align-items:center;gap:12px;margin:0 0 14px;color:var(--otext)}.chap i{display:block;width:28px;height:2px;background:var(--orange)}
-h2{font-size:40px;text-wrap:balance}h2:before{content:"";display:block;width:56px;height:8px;background:var(--orange);margin-bottom:18px}.intro{color:var(--muted);margin:14px 0 0;max-width:58ch}
+h2{font-size:40px;text-wrap:balance}.intro{color:var(--muted);margin:14px 0 0;max-width:58ch}
 .cover{display:flex;flex-direction:column;min-height:1123px;background:var(--green);color:var(--og);position:relative;isolation:isolate}
 .cover:before{content:"";position:absolute;inset:0;z-index:-1;background-image:linear-gradient(var(--gl) 1px,transparent 1px),linear-gradient(90deg,var(--gl) 1px,transparent 1px);background-size:64px 64px;opacity:.45;-webkit-mask-image:linear-gradient(180deg,#000 0%,transparent 78%);mask-image:linear-gradient(180deg,#000 0%,transparent 78%)}
 .cover-top{flex:1;padding:48px 56px;display:flex;flex-direction:column}.cover-top>img{height:34px;width:auto;align-self:flex-start}
@@ -92,7 +92,7 @@ h2{font-size:40px;text-wrap:balance}h2:before{content:"";display:block;width:56p
 .cover h1{font-size:64px;color:var(--white);max-width:11em;text-wrap:balance}.cover h1 em{font-style:normal;background:linear-gradient(var(--orange),var(--orange)) 0 96%/100% 8px no-repeat;padding-bottom:4px}.cover-sub{font-size:17px;max-width:32em;margin:26px 0 0;color:var(--og)}
 .cover-band{padding:30px 56px 34px;border-top:1px solid var(--gl)}
 .meta{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;font-size:14px;color:var(--white)}.meta b{display:block;font-weight:500;color:var(--ogm);margin-bottom:6px}.band-foot{display:flex;justify-content:space-between;gap:16px;margin-top:44px;font-size:12px;color:var(--ogm)}
-.two{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:28px;align-items:start}.dark{background:var(--green);color:var(--og);border-radius:14px;padding:26px}.dark h2,.dark h3{color:var(--white)}.dark .chap{color:var(--orange)}.dark h2:before{background:var(--orange)}
+.two{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:28px;align-items:start}.dark{background:var(--green);color:var(--og);border-radius:14px;padding:26px}.dark h2,.dark h3{color:var(--white)}.dark .chap{color:var(--orange)}
 .side h3{font-size:24px;margin-bottom:12px}.side p{font-size:13.5px;margin:0 0 16px;color:var(--og)}.fact{display:flex;justify-content:space-between;gap:10px;border-top:1px solid var(--gl);padding:9px 0;font-size:13px}.fact span{color:var(--ogm)}.fact b{font-weight:600;color:var(--white)}
 .sign{display:flex;align-items:center;gap:14px;margin-top:20px;font-size:13px}.sign img{width:56px;height:56px;border-radius:50%;object-fit:cover;border:2px solid var(--green)}.sign b{display:block;font-size:14px}
 .benefits{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 28px;margin-top:20px}.benefit{border-top:1px solid var(--gl);padding-top:12px;font-size:13.5px}.benefit b{display:block;font-size:14.5px;color:var(--white);margin-bottom:2px}.benefit span{color:var(--og)}
@@ -118,7 +118,7 @@ export function documentPage({ values, document: d, priceCents, discountPercent,
   const accent = (d.kop_accent ?? "").trim();
   const kop = accent && safeKop.includes(escapeHtml(accent)) ? safeKop.replace(escapeHtml(accent), `<em>${escapeHtml(accent)}</em>`) : safeKop;
   const TOTAL = 6;
-  const page = (n: number, body: string) => `<section class="page"><header class="run mono"><img src="/voorstel/mark.svg" alt="TodayOnline"><span>Toelichting bij de offerte · ${org}</span></header><div class="body">${body}</div><footer class="foot mono"><span>TodayOnline · todayonline.nl</span><b>${String(n).padStart(2, "0")} / ${String(TOTAL).padStart(2, "0")}</b></footer></section>`;
+  const page = (n: number, body: string) => `<section class="page"><header class="run mono"><span>Toelichting bij de offerte · ${org}</span></header><div class="body">${body}</div><footer class="foot mono"><span>TodayOnline · todayonline.nl</span><b>${String(n).padStart(2, "0")} / ${String(TOTAL).padStart(2, "0")}</b></footer></section>`;
   const head = (label: string, title: string, intro = "") => `<p class="chap mono"><i></i>${label}</p><h2>${title}</h2>${intro ? `<p class="intro">${intro}</p>` : ""}`;
   const steps = d.planning?.length ? d.planning : DEFAULT_PLANNING;
   const maintenance = d.onderhoud ?? DEFAULT_MAINTENANCE;
